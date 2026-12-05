@@ -1,0 +1,317 @@
+ROUTE LMS - PROJECT STRUCTURE
+Java 21 | Spring Boot 3.4+ | Maven | Oracle 23ai Free | Redis | Spring AI | Docker
+Base package: com.route.lms (lms-service; business code under com.route.lms.features) / com.route.assistant (assistant-service)
+==============================================================================
+
+route-lms/                                         <- ONE Git repository
+|
+|-- .github/
+|   `-- workflows/
+|       `-- ci.yml                                 # on push to main: build + test + build both Docker images
+|
+|-- docs/
+|   |-- erd.png                                    # ERD of all tables (required)
+|   `-- architecture.png                           # architecture diagram (for README)
+|
+|-- postman/
+|   |-- RouteLMS.postman_collection.json           # login request saves token to env automatically
+|   `-- RouteLMS.postman_environment.json
+|
+|-- .env.example                                   # committed; lists every env variable
+|-- .env                                           # NOT committed (in .gitignore)
+|-- .gitignore
+|-- docker-compose.yml                             # oracle (gvenzl/oracle-free + volume), redis, lms-service, assistant-service
+|-- README.md                                      # setup, diagrams, endpoint table, 4 Q&A, bonuses, Swagger URL
+|
+|-- lms-service/                                   <- port 8080
+|   |-- Dockerfile                                 # multi-stage: build jar -> slim JRE, non-root user
+|   |-- pom.xml
+|   |
+|   `-- src/
+|       |-- main/
+|       |   |-- java/com/route/lms/
+|       |   |   |
+|       |   |   |-- LmsServiceApplication.java
+|       |   |   |
+|       |   |   |-- common/                                    # cross-cutting code (not a business feature)
+|       |   |   |   |-- config/
+|       |   |   |   |   |-- AppProperties.java                 # @ConfigurationProperties: token lifetimes, rate limit, CORS origin
+|       |   |   |   |   |-- OpenApiConfig.java                 # Swagger + "Authorize" JWT button
+|       |   |   |   |   |-- CacheConfig.java                   # Redis cache "courses", TTL 10 min
+|       |   |   |   |   |-- AsyncConfig.java                   # virtual-thread executor for AI feedback
+|       |   |   |   |   |-- CorsConfig.java                    # one frontend origin from config
+|       |   |   |   |   `-- DevDataSeeder.java                 # @Profile("dev") + @PostConstruct seed data
+|       |   |   |   |
+|       |   |   |   |-- security/
+|       |   |   |   |   |-- SecurityConfig.java                # stateless chain, CSRF disabled, public routes, @EnableMethodSecurity
+|       |   |   |   |   |-- JwtService.java                    # generate / validate access tokens
+|       |   |   |   |   |-- JwtAuthenticationFilter.java       # OncePerRequestFilter
+|       |   |   |   |   |-- CustomUserDetailsService.java
+|       |   |   |   |   |-- CurrentUser.java                   # helper to read the logged-in user / role
+|       |   |   |   |   `-- RestAuthEntryPoint.java            # 401 JSON in the standard error shape
+|       |   |   |   |
+|       |   |   |   |-- exception/
+|       |   |   |   |   |-- GlobalExceptionHandler.java        # the ONE @RestControllerAdvice
+|       |   |   |   |   |-- ErrorResponse.java                 # timestamp, status, code, message, path, fieldErrors
+|       |   |   |   |   |-- ApiException.java                  # base class (status + code)
+|       |   |   |   |   |-- ResourceNotFoundException.java     # 404
+|       |   |   |   |   |-- ConflictException.java             # 409
+|       |   |   |   |   |-- BusinessRuleException.java         # 422
+|       |   |   |   |   |-- TooManyRequestsException.java      # 429
+|       |   |   |   |   `-- AssistantUnavailableException.java # 503
+|       |   |   |   |
+|       |   |   |   |-- validation/
+|       |   |   |   |   |-- EgyptianMobile.java                # custom annotation
+|       |   |   |   |   `-- EgyptianMobileValidator.java
+|       |   |   |   |
+|       |   |   |   |-- aop/
+|       |   |   |   |   `-- SlowMethodAspect.java              # logs service methods > 500 ms
+|       |   |   |   |
+|       |   |   |   `-- dto/
+|       |   |   |       `-- PageResponse.java                  # items, page, size, totalItems, totalPages
+|       |   |   |
+|       |   |   `-- features/                                  # one package per business feature
+|       |   |       |-- auth/
+|       |   |       |   |-- controller/AuthController.java         # register, login, refresh, logout
+|       |   |       |   |-- service/AuthService.java
+|       |   |       |   |-- repository/RefreshTokenRepository.java
+|       |   |       |   |-- entity/RefreshToken.java
+|       |   |       |   `-- dto/
+|       |   |       |       |-- RegisterRequest.java
+|       |   |       |       |-- LoginRequest.java
+|       |   |       |       |-- RefreshRequest.java
+|       |   |       |       `-- AuthResponse.java                  # accessToken + refreshToken
+|       |   |       |
+|       |   |       |-- user/
+|       |   |       |   |-- controller/
+|       |   |       |   |   |-- UserController.java                # GET /users/me
+|       |   |       |   |   `-- AdminUserController.java           # POST /admin/users (create INSTRUCTOR)
+|       |   |       |   |-- service/UserService.java
+|       |   |       |   |-- repository/UserRepository.java
+|       |   |       |   |-- entity/
+|       |   |       |   |   |-- User.java
+|       |   |       |   |   `-- Role.java                          # STUDENT, INSTRUCTOR, ADMIN
+|       |   |       |   |-- mapper/UserMapper.java
+|       |   |       |   `-- dto/
+|       |   |       |       |-- UserResponse.java                  # never contains password
+|       |   |       |       `-- CreateInstructorRequest.java
+|       |   |       |
+|       |   |       |-- course/
+|       |   |       |   |-- controller/CourseController.java       # CRUD, publish, archive, list, details, add lesson
+|       |   |       |   |-- service/
+|       |   |       |   |   |-- CourseService.java                 # @Cacheable / @CacheEvict
+|       |   |       |   |   |-- LessonService.java
+|       |   |       |   |   `-- TagService.java                    # find-or-create tags by name
+|       |   |       |   |-- repository/
+|       |   |       |   |   |-- CourseRepository.java              # @EntityGraph / JOIN FETCH, Specification for search
+|       |   |       |   |   |-- LessonRepository.java
+|       |   |       |   |   `-- TagRepository.java
+|       |   |       |   |-- entity/
+|       |   |       |   |   |-- Course.java
+|       |   |       |   |   |-- Lesson.java
+|       |   |       |   |   |-- Tag.java
+|       |   |       |   |   |-- CourseLevel.java                   # BEGINNER, INTERMEDIATE, ADVANCED
+|       |   |       |   |   `-- CourseStatus.java                  # DRAFT, PUBLISHED, ARCHIVED
+|       |   |       |   |-- mapper/CourseMapper.java
+|       |   |       |   `-- dto/
+|       |   |       |       |-- CourseRequest.java
+|       |   |       |       |-- CourseSummaryResponse.java
+|       |   |       |       |-- CourseDetailsResponse.java         # must be Serializable for Redis
+|       |   |       |       |-- LessonRequest.java
+|       |   |       |       `-- LessonResponse.java
+|       |   |       |
+|       |   |       |-- cohort/
+|       |   |       |   |-- controller/AdminCohortController.java  # open, change status, roster, close
+|       |   |       |   |-- service/CohortService.java
+|       |   |       |   |-- repository/CohortRepository.java
+|       |   |       |   |-- entity/
+|       |   |       |   |   |-- Cohort.java
+|       |   |       |   |   `-- CohortStatus.java                  # OPEN, IN_PROGRESS, COMPLETED, CANCELLED
+|       |   |       |   |-- mapper/CohortMapper.java
+|       |   |       |   `-- dto/
+|       |   |       |       |-- CohortRequest.java
+|       |   |       |       |-- CohortStatusRequest.java
+|       |   |       |       `-- CohortResponse.java
+|       |   |       |
+|       |   |       |-- enrollment/
+|       |   |       |   |-- controller/EnrollmentController.java   # enroll, withdraw, my enrollments
+|       |   |       |   |-- service/EnrollmentService.java         # 4 ordered rules, one @Transactional method
+|       |   |       |   |-- repository/EnrollmentRepository.java
+|       |   |       |   |-- entity/
+|       |   |       |   |   |-- Enrollment.java
+|       |   |       |   |   `-- EnrollmentStatus.java              # ACTIVE, WITHDRAWN, PASSED, FAILED
+|       |   |       |   |-- event/
+|       |   |       |   |   |-- EnrollmentConfirmed.java           # application event (record)
+|       |   |       |   |   `-- EnrollmentEventListener.java       # logs welcome message (Observer)
+|       |   |       |   |-- mapper/EnrollmentMapper.java
+|       |   |       |   `-- dto/
+|       |   |       |       |-- EnrollmentResponse.java
+|       |   |       |       `-- MyEnrollmentResponse.java          # course title, cohort name, status, progress %
+|       |   |       |
+|       |   |       |-- progress/
+|       |   |       |   |-- controller/LessonProgressController.java
+|       |   |       |   |-- service/LessonProgressService.java     # idempotent complete + progress %
+|       |   |       |   |-- repository/LessonProgressRepository.java
+|       |   |       |   |-- entity/LessonProgress.java
+|       |   |       |   `-- dto/LessonProgressResponse.java
+|       |   |       |
+|       |   |       |-- assignment/
+|       |   |       |   |-- controller/
+|       |   |       |   |   |-- AssignmentController.java          # create assignment, AI feedback draft
+|       |   |       |   |   `-- SubmissionController.java          # submit, grade, view
+|       |   |       |   |-- service/
+|       |   |       |   |   |-- AssignmentService.java
+|       |   |       |   |   |-- SubmissionService.java             # no if/switch on late policy
+|       |   |       |   |   |-- GradeCalculator.java               # BigDecimal, HALF_UP, streams (built TDD)
+|       |   |       |   |   `-- AiFeedbackService.java             # virtual threads, semaphore(5), per-call timeout
+|       |   |       |   |-- policy/                                # Strategy + Factory
+|       |   |       |   |   |-- LatePolicyStrategy.java            # interface
+|       |   |       |   |   |-- RejectLatePolicy.java              # @Component("rejectLate")
+|       |   |       |   |   |-- FixedPenaltyPolicy.java            # @Component("fixedPenalty")
+|       |   |       |   |   `-- LatePolicyFactory.java             # picks bean from enum, uses @Qualifier
+|       |   |       |   |-- repository/
+|       |   |       |   |   |-- AssignmentRepository.java
+|       |   |       |   |   `-- SubmissionRepository.java
+|       |   |       |   |-- entity/
+|       |   |       |   |   |-- Assignment.java
+|       |   |       |   |   |-- Submission.java
+|       |   |       |   |   |-- LatePolicy.java                    # REJECT_LATE, FIXED_PENALTY
+|       |   |       |   |   `-- SubmissionStatus.java              # SUBMITTED, GRADED
+|       |   |       |   |-- mapper/
+|       |   |       |   |   |-- AssignmentMapper.java
+|       |   |       |   |   `-- SubmissionMapper.java
+|       |   |       |   `-- dto/
+|       |   |       |       |-- AssignmentRequest.java
+|       |   |       |       |-- AssignmentResponse.java
+|       |   |       |       |-- SubmissionRequest.java
+|       |   |       |       |-- GradeRequest.java
+|       |   |       |       |-- SubmissionResponse.java
+|       |   |       |       `-- AiFeedbackSummary.java             # total, succeeded, failed
+|       |   |       |
+|       |   |       |-- certificate/
+|       |   |       |   |-- controller/
+|       |   |       |   |   |-- CertificateController.java         # GET /certificates/verify/{code} (public)
+|       |   |       |   |   `-- LeaderboardController.java         # GET /cohorts/{id}/leaderboard
+|       |   |       |   |-- service/
+|       |   |       |   |   |-- CohortClosingService.java          # one transaction: grade, PASSED/FAILED, certificates
+|       |   |       |   |   |-- CertificateService.java
+|       |   |       |   |   |-- VerificationCodeGenerator.java     # 8 chars, A-Z0-9, unique
+|       |   |       |   |   `-- LeaderboardService.java            # Java Comparator (grade desc, name asc)
+|       |   |       |   |-- repository/CertificateRepository.java
+|       |   |       |   |-- entity/Certificate.java                # Builder pattern
+|       |   |       |   |-- event/
+|       |   |       |   |   |-- CertificateIssued.java
+|       |   |       |   |   `-- CertificateEventListener.java
+|       |   |       |   `-- dto/
+|       |   |       |       |-- CertificateVerificationResponse.java
+|       |   |       |       `-- LeaderboardEntry.java
+|       |   |       |
+|       |   |       |-- report/                                    # Spring JDBC (NOT JPA)
+|       |   |       |   |-- controller/AdminReportController.java
+|       |   |       |   |-- service/ReportService.java
+|       |   |       |   |-- dao/CohortReportDao.java               # JdbcTemplate, ? placeholders, GROUP BY / HAVING
+|       |   |       |   |-- mapper/CohortReportRowMapper.java      # RowMapper<CohortReportRow>
+|       |   |       |   `-- dto/CohortReportRow.java               # record
+|       |   |       |
+|       |   |       `-- assistant/                                 # client side of the AI feature
+|       |   |           |-- controller/AssistantController.java    # POST /lessons/{id}/ask
+|       |   |           |-- service/
+|       |   |           |   |-- LessonQuestionService.java         # enrollment check + rate limit + call
+|       |   |           |   `-- QuestionRateLimiter.java           # ConcurrentHashMap, 10 questions / hour
+|       |   |           |-- client/AssistantClient.java            # java.net.http.HttpClient, 20 s timeout, X-Internal-Key
+|       |   |           `-- dto/
+|       |   |               |-- AskRequest.java
+|       |   |               |-- AskResponse.java
+|       |   |               |-- AssistantRequest.java              # payload sent to assistant-service
+|       |   |               `-- AssistantResponse.java
+|       |   |
+|       |   `-- resources/
+|       |       |-- application.yml                            # common config, spring.profiles.active
+|       |       |-- application-dev.yml                        # dev DB, seed data on, SQL logging
+|       |       |-- application-prod.yml                       # env vars only, no seed, no SQL logging
+|       |       |-- schema.sql                                 # tables, constraints, index, cohort_report_view
+|       |       `-- logback-spring.xml                         # (optional) logging pattern
+|       |
+|       `-- test/
+|           |-- java/com/route/lms/
+|           |   |-- features/
+|           |   |   |-- enrollment/
+|           |   |   |   `-- EnrollmentServiceTest.java             # JUnit 5 + Mockito: 4 rules + success
+|           |   |   |-- assignment/
+|           |   |   |   `-- GradeCalculatorTest.java               # TDD: no submissions, late penalty, rounding
+|           |   |   `-- course/
+|           |   |       `-- CourseControllerTest.java              # @WebMvcTest: 400, 401, 403
+|           |   `-- integration/
+|           |       `-- FullJourneyIT.java                     # @SpringBootTest: register -> ... -> verify certificate
+|           `-- resources/
+|               `-- application-test.yml
+|
+|-- assistant-service/                                         <- port 8081, NO database
+|   |-- Dockerfile
+|   |-- pom.xml
+|   |
+|   `-- src/
+|       |-- main/
+|       |   |-- java/com/route/assistant/
+|       |   |   |-- AssistantServiceApplication.java
+|       |   |   |-- config/
+|       |   |   |   |-- ChatClientConfig.java                  # ChatClient bean (provider/model from config)
+|       |   |   |   |-- InternalKeyFilter.java                 # checks X-Internal-Key, else 401
+|       |   |   |   `-- AssistantProperties.java
+|       |   |   |-- controller/AssistController.java           # POST /internal/assist
+|       |   |   |-- service/AssistService.java                 # pattern-matching switch over sealed type
+|       |   |   |-- dto/
+|       |   |   |   |-- AssistRequest.java                     # sealed interface permits the two records below
+|       |   |   |   |-- LessonQuestionRequest.java             # record: lessonTitle, lessonContent, question
+|       |   |   |   |-- FeedbackDraftRequest.java              # record: assignmentDescription, maxScore, submission
+|       |   |   |   `-- AssistResponse.java
+|       |   |   `-- exception/AssistExceptionHandler.java
+|       |   |
+|       |   `-- resources/
+|       |       |-- application.yml                            # server.port=8081, spring.ai.*, key from env
+|       |       `-- prompts/
+|       |           |-- lesson-question.st                     # "answer ONLY from the lesson content"
+|       |           `-- feedback-draft.st                      # strengths, problems, one suggestion, NO score
+|       |
+|       `-- test/java/com/route/assistant/
+|           `-- AssistServiceTest.java
+
+
+==============================================================================
+.env.example (variables used by docker-compose.yml and the services)
+==============================================================================
+SPRING_PROFILES_ACTIVE=prod
+ORACLE_PASSWORD=change_me
+DB_URL=jdbc:oracle:thin:@oracle:1521/FREEPDB1
+DB_USERNAME=lms
+DB_PASSWORD=change_me
+REDIS_HOST=redis
+JWT_SECRET=change_me_to_a_long_random_value
+INTERNAL_KEY=change_me_shared_secret
+AI_API_KEY=change_me
+AI_MODEL=gpt-4o-mini
+ASSISTANT_URL=http://assistant-service:8081
+CORS_ORIGIN=http://localhost:3000
+
+
+==============================================================================
+BONUS ADDITIONS (optional, +5 points each)
+==============================================================================
+1. API Gateway
+   gateway-service/                 -> new Spring Cloud Gateway module routing /api/** to lms-service;
+                                       assistant-service not published on any host port
+
+2. Last-seat protection
+   cohort/entity/Cohort.java        -> add @Version field
+   enrollment/service/              -> one automatic retry (e.g. Spring Retry)
+   test/.../ConcurrentEnrollmentTest.java -> 10 parallel enrollments, 1 seat, exactly 1 succeeds
+
+3. Email notifications
+   common/mail/MailService.java     -> Spring Mail, called from both event listeners
+   docker-compose.yml               -> add mailhog service (SMTP 1025, UI 8025)
+
+4. Course-wide AI answers
+   assistant-service/embedding/     -> chunking + Oracle AI Vector Search (VECTOR column) retrieval
+
+5. Testcontainers
+   test/.../support/AbstractIntegrationTest.java -> Oracle + Redis containers; also run in ci.yml

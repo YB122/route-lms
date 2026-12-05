@@ -1,0 +1,797 @@
+{
+  "info": {
+    "_postman_id": "0f5f6099-7388-4e7b-ad39-9ef7c27d7f0a",
+    "name": "Route LMS",
+    "description": "Route LMS API collection.\n\nRun Auth > Login (student) first: its test script stores accessToken and refreshToken in the active environment. All protected requests inherit the Bearer token from the collection.\n\nUse Login (instructor) or Login (ADMIN) to switch roles; each login replaces the environment token. Set adminEmail/adminPassword in the environment to the seeded admin account.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Registration, login, token refresh and logout.",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Mona Student\",\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\",\n  \"phone\": \"01012345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register"
+            },
+            "description": "Public. Always creates a STUDENT and returns 201 without the password."
+          },
+          "response": []
+        },
+        {
+          "name": "Login (student)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    pm.environment.set('accessToken', body.accessToken);",
+                  "    if (body.refreshToken) {",
+                  "        pm.environment.set('refreshToken', body.refreshToken);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public. Saves accessToken and refreshToken to the active environment automatically."
+          },
+          "response": []
+        },
+        {
+          "name": "Login (instructor)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    pm.environment.set('accessToken', body.accessToken);",
+                  "    if (body.refreshToken) {",
+                  "        pm.environment.set('refreshToken', body.refreshToken);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{instructorEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public. Logs in as the instructor and replaces the saved access token."
+          },
+          "response": []
+        },
+        {
+          "name": "Login (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    pm.environment.set('accessToken', body.accessToken);",
+                  "    if (body.refreshToken) {",
+                  "        pm.environment.set('refreshToken', body.refreshToken);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public. Logs in as the seeded ADMIN and replaces the saved access token."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public. Returns a new access token; an expired, revoked or unknown token returns 401."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout"
+            },
+            "description": "Revokes the current user's refresh token."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "description": "Current profile and admin user creation.",
+      "item": [
+        {
+          "name": "Get my profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/me"
+            },
+            "description": "Returns the logged-in user's details (never the password)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create instructor (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Ibrahim Instructor\",\n  \"email\": \"{{instructorEmail}}\",\n  \"password\": \"{{instructorPassword}}\",\n  \"phone\": \"01112345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/users"
+            },
+            "description": "ADMIN only. Creates a user with role INSTRUCTOR."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Courses",
+      "description": "Course catalog, lessons, publishing and archiving.",
+      "item": [
+        {
+          "name": "Create course",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Spring Boot Fundamentals\",\n  \"description\": \"Build production-ready REST APIs with Spring Boot.\",\n  \"level\": \"BEGINNER\",\n  \"tags\": [\"java\", \"spring\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/courses"
+            },
+            "description": "INSTRUCTOR or ADMIN. The course starts as DRAFT and the logged-in user becomes its instructor."
+          },
+          "response": []
+        },
+        {
+          "name": "Update course",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Spring Boot Fundamentals (2027)\",\n  \"description\": \"Updated description of the course.\",\n  \"level\": \"INTERMEDIATE\",\n  \"tags\": [\"java\", \"spring\", \"rest\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/courses/{{courseId}}"
+            },
+            "description": "The course's instructor or ADMIN. An archived course cannot be updated."
+          },
+          "response": []
+        },
+        {
+          "name": "Add lesson",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Getting Started with Spring Boot\",\n  \"content\": \"Spring Boot is an opinionated Spring framework that simplifies application setup. It provides auto-configuration, an embedded server and production-ready features.\",\n  \"orderIndex\": 1,\n  \"durationMinutes\": 45\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/courses/{{courseId}}/lessons"
+            },
+            "description": "The course's instructor or ADMIN. A duplicate orderIndex in the same course returns 409."
+          },
+          "response": []
+        },
+        {
+          "name": "Publish course",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courses/{{courseId}}/publish"
+            },
+            "description": "Only a DRAFT course with at least one lesson can be published."
+          },
+          "response": []
+        },
+        {
+          "name": "Archive course",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courses/{{courseId}}/archive"
+            },
+            "description": "Only a PUBLISHED course can be archived."
+          },
+          "response": []
+        },
+        {
+          "name": "List courses",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courses?q=spring&level=BEGINNER&tag=java&page=0&size=10&sort=newest",
+              "query": [
+                {
+                  "key": "q",
+                  "value": "spring"
+                },
+                {
+                  "key": "level",
+                  "value": "BEGINNER"
+                },
+                {
+                  "key": "tag",
+                  "value": "java"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                },
+                {
+                  "key": "sort",
+                  "value": "newest"
+                }
+              ]
+            },
+            "description": "PUBLISHED courses only. size defaults to 10 and is capped at 50; sort is title or newest."
+          },
+          "response": []
+        },
+        {
+          "name": "Get course details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courses/{{courseId}}"
+            },
+            "description": "Returns the course with instructor name, tags and lessons ordered by orderIndex. Cached in Redis for 10 minutes."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Cohorts & Enrollment",
+      "description": "Cohort lifecycle, student enrollment and roster.",
+      "item": [
+        {
+          "name": "Open cohort (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"name\": \"Spring Boot - Feb 2027\",\n  \"startDate\": \"2027-02-01\",\n  \"endDate\": \"2027-04-30\",\n  \"capacity\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/cohorts"
+            },
+            "description": "ADMIN only. The course must be PUBLISHED and the dates/capacity must be valid."
+          },
+          "response": []
+        },
+        {
+          "name": "Change cohort status (ADMIN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/cohorts/{{cohortId}}/status"
+            },
+            "description": "ADMIN only. Allowed: OPEN -> IN_PROGRESS, OPEN/IN_PROGRESS -> CANCELLED. Anything else returns 409."
+          },
+          "response": []
+        },
+        {
+          "name": "Enroll in cohort",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cohorts/{{cohortId}}/enrollments"
+            },
+            "description": "STUDENT only. Checks, in order: cohort is OPEN, not already enrolled, prerequisite passed, seat available."
+          },
+          "response": []
+        },
+        {
+          "name": "Withdraw enrollment",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/enrollments/{{enrollmentId}}"
+            },
+            "description": "The enrolled student only, and only before the cohort is COMPLETED. Frees the seat."
+          },
+          "response": []
+        },
+        {
+          "name": "My enrollments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/enrollments/me"
+            },
+            "description": "The current student's enrollments with course title, cohort name, status and progress percentage."
+          },
+          "response": []
+        },
+        {
+          "name": "Cohort roster (ADMIN/INSTRUCTOR)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/cohorts/{{cohortId}}/enrollments?page=0&size=10",
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "ADMIN or the course's instructor. Paginated list of enrolled students."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Lesson Progress",
+      "description": "Idempotent lesson completion.",
+      "item": [
+        {
+          "name": "Complete lesson",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/enrollments/{{enrollmentId}}/lessons/{{lessonId}}/complete"
+            },
+            "description": "Only the enrolled student, an ACTIVE enrollment in an IN_PROGRESS cohort, and a lesson of that course. Calling it twice returns the same record."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Assignments",
+      "description": "Assignments, submissions, grading and AI feedback drafts.",
+      "item": [
+        {
+          "name": "Create assignment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Build a REST API\",\n  \"description\": \"Implement a small CRUD API and submit a GitHub link.\",\n  \"maxScore\": 100,\n  \"dueAt\": \"2027-03-15T23:59:59\",\n  \"latePolicy\": \"FIXED_PENALTY\",\n  \"penaltyPercent\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cohorts/{{cohortId}}/assignments"
+            },
+            "description": "The course's instructor only. penaltyPercent is required only for FIXED_PENALTY."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit assignment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"https://github.com/your-username/spring-boot-assignment\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assignments/{{assignmentId}}/submissions"
+            },
+            "description": "STUDENT with an ACTIVE enrollment. One submission per student per assignment; late policy is applied."
+          },
+          "response": []
+        },
+        {
+          "name": "Grade submission",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 90,\n  \"feedback\": \"Well-structured API. Add more tests next time.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/submissions/{{submissionId}}/grade"
+            },
+            "description": "The course's instructor only. finalScore applies the late penalty when the submission is late under FIXED_PENALTY."
+          },
+          "response": []
+        },
+        {
+          "name": "Get submission",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/submissions/{{submissionId}}"
+            },
+            "description": "The submitting student, the course's instructor, or ADMIN. Anyone else gets 404."
+          },
+          "response": []
+        },
+        {
+          "name": "Draft AI feedback",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/assignments/{{assignmentId}}/ai-feedback"
+            },
+            "description": "The course's instructor only. Generates a draft for every ungraded submission in parallel; returns total, succeeded, failed."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Certificates",
+      "description": "Cohort closing, public certificate verification and leaderboard.",
+      "item": [
+        {
+          "name": "Close cohort (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/cohorts/{{cohortId}}/close"
+            },
+            "description": "ADMIN only. The cohort must be IN_PROGRESS. Grades every ACTIVE enrollment, issues certificates for 60+, marks the cohort COMPLETED, all in one transaction."
+          },
+          "response": []
+        },
+        {
+          "name": "Verify certificate (PUBLIC)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/certificates/verify/{{certificateCode}}"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public. Returns student name, course title, final grade and issue date; unknown codes return 404."
+          },
+          "response": []
+        },
+        {
+          "name": "Leaderboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cohorts/{{cohortId}}/leaderboard"
+            },
+            "description": "Students of the cohort and its instructor. Top 10 by final grade (grade desc, then name asc), sorted in Java."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "description": "Spring JDBC reporting endpoints.",
+      "item": [
+        {
+          "name": "Cohort report (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/reports/cohorts?minEnrollments=5",
+              "query": [
+                {
+                  "key": "minEnrollments",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "ADMIN only. Reads cohort_report_view through JdbcTemplate with GROUP BY / HAVING."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Assistant",
+      "description": "AI assistant calls proxied by lms-service.",
+      "item": [
+        {
+          "name": "Ask about a lesson",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What is dependency injection?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/lessons/{{lessonId}}/ask"
+            },
+            "description": "A student enrolled in a cohort of the lesson's course. Limited to 10 questions per hour. Returns 503 ASSISTANT_UNAVAILABLE if the assistant is down."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api/v1",
+      "type": "string"
+    }
+  ]
+}

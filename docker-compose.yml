@@ -1,0 +1,115 @@
+name: route-lms
+
+# ---------------------------------------------------------------------------
+# Route LMS - full local stack
+# Start with: docker compose up --build
+# Values are read from .env (copy .env.example to .env first).
+# ---------------------------------------------------------------------------
+services:
+  # -------------------------------------------------------------------------
+  # Oracle Database 23ai Free
+  # -------------------------------------------------------------------------
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    container_name: route-lms-oracle
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?ORACLE_PASSWORD is required}
+      APP_USER: ${DB_USERNAME:-lms}
+      APP_USER_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 180s
+    restart: unless-stopped
+
+  # -------------------------------------------------------------------------
+  # Redis cache
+  # -------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: route-lms-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # -------------------------------------------------------------------------
+  # AI assistant (port 8081, no database)
+  # -------------------------------------------------------------------------
+  assistant-service:
+    build:
+      context: ./assistant-service
+      dockerfile: Dockerfile
+    image: route-lms/assistant-service:latest
+    container_name: route-lms-assistant
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY is required}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      SPRING_AI_OLLAMA_BASE_URL: ${SPRING_AI_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      SPRING_AI_OLLAMA_CHAT_OPTIONS_MODEL: ${SPRING_AI_OLLAMA_CHAT_OPTIONS_MODEL:-llama3.2}
+    ports:
+      - "8081:8081"
+    extra_hosts:
+      # Lets the container reach an Ollama instance running on the Docker host.
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # -------------------------------------------------------------------------
+  # Main LMS service (port 8080)
+  # -------------------------------------------------------------------------
+  lms-service:
+    build:
+      context: ./lms-service
+      dockerfile: Dockerfile
+    image: route-lms/lms-service:latest
+    container_name: route-lms-lms
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      DB_URL: ${DB_URL:-jdbc:oracle:thin:@oracle:1521/FREEPDB1}
+      DB_USERNAME: ${DB_USERNAME:-lms}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      SPRING_DATASOURCE_URL: ${DB_URL:-jdbc:oracle:thin:@oracle:1521/FREEPDB1}
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-lms}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST:-redis}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_ACCESS_TTL_MINUTES: ${JWT_ACCESS_TTL_MINUTES:-15}
+      JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-7}
+      INTERNAL_KEY: ${INTERNAL_KEY:?INTERNAL_KEY is required}
+      QUESTION_RATE_LIMIT_PER_HOUR: ${QUESTION_RATE_LIMIT_PER_HOUR:-10}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      ASSISTANT_URL: ${ASSISTANT_URL:-http://assistant-service:8081}
+    ports:
+      - "8080:8080"
+    depends_on:
+      oracle:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      assistant-service:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  oracle_data:
+    name: route-lms-oracle-data
+  redis_data:
+    name: route-lms-redis-data
