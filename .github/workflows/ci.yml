@@ -1,0 +1,5 @@
+name: CI
+
+# TODO: run on every push to main.
+# TODO: build and test lms-service and assistant-service.
+# TODO: build both Docker images.
